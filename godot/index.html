@@ -2,8 +2,8 @@
 <html lang="ru">
 	<head>
 		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Механик NEO</title>
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, viewport-fit=cover">
+		<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#101720"><title>Механик NEO</title>
 		<style>
 html, body, #canvas {
 	margin: 0;
@@ -109,135 +109,40 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" src="index.png" alt="">
+			<img id="status-splash" class="show-image--false fullsize--true use-filter--true" data-src="index.png" alt="">
 			<b>МЕХАНИК</b><strong>NEO</strong><span id="stage">Загрузка зала…</span><progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
 		<script>
 (()=>{
-const files={"index.wasm": ["index.wasm-0.bin", "index.wasm-1.bin"], "index.pck": ["index.pck-0.bin", "index.pck-1.bin", "index.pck-2.bin", "index.pck-3.bin", "index.pck-4.bin"]};
-const read=window.fetch.bind(window);
-window.fetch=async(input,options)=>{
- const url=new URL(input instanceof Request?input.url:input,document.baseURI);
- const name=url.pathname.split('/').pop();
- if(url.origin!==location.origin||!Object.hasOwn(files,name))return read(input,options);
- const parts=await Promise.all(files[name].map(async f=>{
-   const r=await read(new URL(f,url),options);
-   if(!r.ok)throw Error('Ошибка загрузки. Обновите страницу.');
-   return r.arrayBuffer();
- }));
- const stream=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
- return new Response(stream,{headers:{'Content-Type':name.endsWith('wasm')?'application/wasm':'application/octet-stream'}});
-};
+ const query=new URLSearchParams(location.search);
+ const mobile=query.get('mobile')==='1'||(!query.has('desktop')&&(
+   matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1||
+   innerWidth<650||(innerWidth<960&&innerHeight<=500)||(/iPhone|iPad|Android|Mobile/i.test(navigator.userAgent))));
+ const status=document.querySelector('#status'), stage=document.querySelector('#stage');
+ status.style.visibility='visible';
+ function failed(error){
+  console.error(error);
+  status.style.display='flex';status.style.zIndex=8;
+  document.querySelector('#status-progress').style.display='none';
+  stage.style.cssText='max-width:80%;text-align:center';
+  stage.textContent=error.message?.startsWith('Для 3D')?error.message:'Не удалось загрузить зал. Проверь подключение и повтори попытку.';
+  const retry=document.createElement('button');
+  retry.textContent='Повторить';retry.onclick=()=>location.reload();
+  retry.style.cssText='border:none;border-radius:12px;padding:15px 26px;font:bold 16px system-ui;background:#ff7020';
+  status.append(retry);
+ }
+ if(mobile){
+  const preload=document.createElement('link');
+  preload.rel='preload';preload.as='fetch';preload.href='./mobile/scene-ac22458063.bin';preload.crossOrigin='anonymous';
+  document.head.appendChild(preload);
+  import('./mobile/touch-8539507280.js').catch(failed);
+ }else{
+  const script=src=>new Promise((ok,no)=>{
+   const tag=document.createElement('script');tag.src=src;tag.onload=ok;tag.onerror=no;document.head.appendChild(tag);
+  });
+  script('./index.js').then(()=>script('./mobile/desktop-427958ef97.js')).catch(failed);
+ }
 })();
-</script><script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":31485528,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nВ браузере недоступны функции для запуска игры:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-document.getElementById('stage').textContent=current>=total?'Подготовка сцены…':'Загрузка зала · '+Math.floor(100*current/total)+'%';
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
-</html>
-
+</script></body></html>
