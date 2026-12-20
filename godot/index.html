@@ -137,12 +137,12 @@ body {
   const preload=document.createElement('link');
   preload.rel='preload';preload.as='fetch';preload.href='./mobile/scene-91b899fa74.bin';preload.crossOrigin='anonymous';
   document.head.appendChild(preload);
-  import('./mobile/touch-ea245dd411.js').catch(failed);
+  import('./mobile/touch-b3da1474d1.js').catch(failed);
  }else{
   const script=src=>new Promise((ok,no)=>{
    const tag=document.createElement('script');tag.src=src;tag.onload=ok;tag.onerror=no;document.head.appendChild(tag);
   });
-  script('./index.js').then(()=>script('./mobile/desktop-4bb03c14b5.js')).catch(failed);
+  script('./index.js').then(()=>script('./mobile/desktop-b6c49f9456.js')).catch(failed);
  }
 })();
 </script></body></html>
