@@ -1,16 +1,41 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preload" href="./room-v3.bin" as="fetch" crossorigin>
 <meta name="description" content="Механик NEO в 3D. Обойдите верстак, выберите узел и рассмотрите инструмент со всех сторон в интерактивной мастерской.">
 <meta name="theme-color" content="#131619"><title>Механик NEO · Мастерская</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cpath fill='%23ff641b' d='M0 30 10 0h8L8 30zm11 0L21 0h8L19 30zm11 0L32 0h8L30 30z'/%3E%3C/svg%3E">
-  <script type="module" crossorigin src="./assets/index-DbS1kgf4.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Bcbp-stj.css">
+<!-- fflate
+MIT License
+
+Copyright (c) 2026 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+  <script type="module" crossorigin src="./assets/index-BzjmAhnj.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BH4Una8N.css">
 </head>
 <body data-mode="loading">
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
 <symbol id="mark" viewBox="0 0 40 30"><path d="M0 30 10 0h8L8 30zm11 0L21 0h8L19 30zm11 0L32 0h8L30 30z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.8a1.5 1.5 0 0 1 2.27-1.29l12 7.2a1.5 1.5 0 0 1 0 2.58l-12 7.2A1.5 1.5 0 0 1 6 19.2z"/></symbol>
 <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></symbol>
 <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6"/></symbol>
 <symbol id="arr" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
@@ -20,10 +45,21 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
 <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.2c-1.2.7-1.5 1.1-1.5 2.1M12 16.6v.1"/></symbol>
 </defs></svg>
-<div id="world"></div><div id="shade"></div><div id="stage"></div>
+<div id="world">
+<div id="screenLayer" aria-hidden="true">
+ <div id="screenArt">
+  <video id="reel" loop muted playsinline preload="none" disablepictureinpicture></video>
+  <div class="artCopy">
+   <div class="artTitle">МЕХАНИК <em>NEO</em></div>
+   <div class="artPlay"><svg><use href="#play"/></svg>Смотреть видео</div>
+  </div>
+ </div>
+</div>
+</div><div id="shade"></div><div id="stage"></div>
 <header><div class="brand"><svg><use href="#mark"/></svg>МЕХАНИК <i>NEO</i></div>
 <nav>
-<button id="list"><svg><use href="#grid"/></svg><span>Комплект</span><kbd>Tab</kbd></button>
+<button id="watch" title="Смотреть видео о NEO" aria-label="Смотреть видео о NEO"><svg><use href="#play"/></svg><span>Видео</span><kbd>V</kbd></button>
+<button id="list" aria-label="Комплект"><svg><use href="#grid"/></svg><span>Комплект</span><kbd>Tab</kbd></button>
 <button id="help" aria-label="Управление" title="Управление"><svg><use href="#info"/></svg></button>
 <button id="fullScreen" aria-label="На весь экран" title="На весь экран"><svg><use href="#full"/></svg></button>
 </nav></header>
@@ -32,7 +68,7 @@
 <button id="start" class="accent">Войти в мастерскую <svg><use href="#arr"/></svg></button>
 <button id="desk">Сразу к столу</button>
 <button id="layout"><svg><use href="#focus"/></svg>Вид как на фото</button></div>
-<p class="touchText">Левый джойстик — ходьба, касание предмета — осмотр</p>
+<p class="touchText">Джойстик слева — ходьба, свайп — поворот. Коснитесь детали, чтобы взять её.</p>
 <p class="deskText">WASD — ходьба&nbsp;&nbsp; · &nbsp;&nbsp;Мышь — обзор&nbsp;&nbsp; · &nbsp;&nbsp;E — взять</p></main>
 <div id="pause" class="panel"><small>Мастерская</small><h2>Пауза</h2><button id="resume" class="accent">Продолжить <svg><use href="#arr"/></svg></button>
 <button id="reset"><svg><use href="#refresh"/></svg> Вернуть всё</button></div>
@@ -51,19 +87,27 @@
  <footer id="precision"><span>Колесо — масштаб</span><span>Правая кнопка — сдвиг</span><button id="unfocus">К прогулке <kbd>F</kbd></button></footer>
 <section id="details"><small id="category"></small><h1 id="name"></h1><p id="about"></p>
 <div id="related"></div></section>
+<div id="gestureTip" class="touchText">Один палец — вращать · Два — масштаб и сдвиг</div>
 <footer id="controls">
 <button id="return" class="accent"><svg><use href="#back"/></svg> Вернуть <kbd>E</kbd></button>
 <span>Тяните для вращения</span><span>Колесо — масштаб</span><span>ПКМ — сдвиг</span>
 <button id="orient" title="Сбросить ракурс"><svg><use href="#refresh"/></svg>Ракурс <kbd>R</kbd></button>
 </footer>
+<section id="cinema" hidden role="dialog" aria-modal="true" aria-labelledby="cinemaName">
+ <div id="videoShell">
+  <div class="row"><h2 id="cinemaName">Механик NEO</h2><button id="closeFilm"><svg><use href="#close"/></svg>Закрыть</button></div>
+  <div id="playerFrame"></div>
+  <p id="videoNotice" hidden></p>
+ </div>
+</section>
 <div id="veil" hidden></div>
 <aside id="drawer" class="panel" hidden><div class="row"><h2>Комплект</h2><button id="closeList" aria-label="Закрыть"><svg><use href="#close"/></svg></button></div>
 <input id="search" type="search" placeholder="Найти деталь" aria-label="Найти деталь">
 <div id="items"></div></aside>
 <section class="panel" id="manual" hidden><div class="row"><h2>Управление</h2><button id="closeHelp" aria-label="Закрыть"><svg><use href="#close"/></svg></button></div>
-<p class="touchText">Передвигайтесь джойстиком слева, поворачивайте камеру пальцем. Нажмите на деталь для осмотра. Сводите и разводите два пальца для изменения масштаба.</p>
+<p class="touchText">Ведите левым большим пальцем по джойстику, правым поворачивайте камеру. Нажмите на телевизор или значок ▶ для просмотра ролика.<br><br>Коснитесь детали. Один палец вращает её, два меняют масштаб и сдвигают. Двойное касание возвращает исходный ракурс.<br><br>Для мелких деталей откройте «Вид как на фото» и разведите пальцы над нужным участком.</p>
 <small>В мастерской</small>
-<dl><dt>WASD / стрелки</dt><dd>Двигаться</dd><dt>Мышь</dt><dd>Осматриваться. Если курсор свободен, тяните за фон</dd><dt>C</dt><dd>Наклониться при удержании</dd><dt>Пробел</dt><dd>Подойти к столу</dd><dt>F</dt><dd>Выбрать мелкую деталь курсором. Колесо приближает, правая кнопка или Option с перетаскиванием сдвигает вид</dd><dt>G</dt><dd>Вид как на фото. Колесо приближает, перетаскивание сдвигает стол. Нажмите на предмет для осмотра</dd><dt>Tab</dt><dd>Открыть состав комплекта</dd></dl>
+<dl><dt>V / экран</dt><dd>Смотреть видео. Esc закрывает плеер</dd><dt>WASD / стрелки</dt><dd>Двигаться</dd><dt>Мышь</dt><dd>Осматриваться. Если курсор свободен, тяните за фон</dd><dt>C</dt><dd>Наклониться при удержании</dd><dt>Пробел</dt><dd>Подойти к столу</dd><dt>F</dt><dd>Выбрать мелкую деталь курсором. Колесо приближает, правая кнопка или Option с перетаскиванием сдвигает вид</dd><dt>G</dt><dd>Вид как на фото. Колесо приближает, перетаскивание сдвигает стол. Нажмите на предмет для осмотра</dd><dt>Tab</dt><dd>Открыть состав комплекта</dd></dl>
 <small>С предметом</small>
 <dl><dt>E / щелчок</dt><dd>Взять или осмотреть</dd><dt>Левая кнопка</dt><dd>Вращать. С Shift — вокруг оси взгляда</dd><dt>Колесо / ПКМ</dt><dd>Масштаб / смещение. На трекпаде для сдвига удерживайте Option и тяните</dd><dt>R</dt><dd>Исходный ракурс</dd><dt>E</dt><dd>Вернуть предмет на место</dd><dt>Esc</dt><dd>Завершить осмотр и открыть паузу</dd></dl>
 <p>Это визуальная реконструкция. Скрытые поверхности и часть размеров приблизительны.</p></section>
