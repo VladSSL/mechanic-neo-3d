@@ -1,3 +1,4 @@
+import {batchLayer} from './batches.js'
 import * as T from 'three'
 import {collectSurface,finishSurfaces,indexRanges} from './visibility.js'
 import {mirrorGLSL,prepareMirrors} from './mirrors.js'
@@ -88,6 +89,10 @@ export async function loadCourtyard(){
      mesh.castShadow=mesh.receiveShadow=true
      group(id).add(mesh)
      indexRanges(mesh,id)
+   }
+   for(const id of [1,2,12]){
+     const combined=batchLayer(layers[id])
+     if(combined)indexRanges(combined,id)
    }
    finishSurfaces()
    // The full buildings extend past the 100 m garden plot. Keep their bases
@@ -243,6 +248,14 @@ export function makeSurface(i,imgs,means,indirect){
       return mix(relief,.983,smoothstep(.08,.29,max(px.x,px.y)));
     }
    `+s.fragmentShader
+   // All four maps use the same UV set and the same identity transform.
+   // Only interpolate that pair once for normal, colour and finish shading.
+   if(mapped){
+     for(const chunk of ['normal_fragment_begin','normal_fragment_maps']){
+       s.fragmentShader=s.fragmentShader.replace('#include <'+chunk+'>',
+         T.ShaderChunk[chunk].replaceAll('vNormalMapUv','vMapUv'))
+     }
+   }
    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','')
    .replace('#include <color_fragment>',`
      vec3 albedo=vColor.rgb*vColor.rgb;
@@ -268,7 +281,7 @@ export function makeSurface(i,imgs,means,indirect){
    .replace('#include <roughnessmap_fragment>',`
      float roughnessFactor=vFinish.r;
      #ifdef USE_ROUGHNESSMAP
-       vec2 finishSample=texture2D(roughnessMap,vRoughnessMapUv).rg;
+       vec2 finishSample=texture2D(roughnessMap,vMapUv).rg;
        roughnessFactor=mix(.8,finishSample.g,roughDetail);
      #endif`)
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=vFinish.g*paint;')

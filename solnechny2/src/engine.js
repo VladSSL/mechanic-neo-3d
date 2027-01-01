@@ -125,7 +125,7 @@ function assign(p,level){
  dome.visible=low
  contact.visible=!low&&!full
  shadowFloor.visible=sunshade&&!low
- setGarden(garden,{colored,camera})
+ if(garden.visible)setGarden(garden,{colored,camera})
  for(let i=-1;i<=9;i++){
    if(i===8){
      const glass=surfaces[i].uniforms
@@ -352,6 +352,9 @@ function tick(now){
     camera.position.y+=diff;controls.target.y+=diff
  }
  const changed=controls.step(elapsed)
+ // Even at close range Three's fixed change threshold must not turn
+ // a very slow drag into a series of jumps.
+ if(moving&&controls.rotated)dirty()
  if(moving&&!controls.collecting&&!changed&&now-lastInput>140){
    moving=false;dirty()
  }
@@ -399,6 +402,10 @@ export async function boot(config,view){
  build(layers,surfaces)
  layers[5]=garden
  for(const layer of Object.values(layers))root.add(layer)
+ // All model transforms are fixed, including garden parents. Instance
+ // buffers and the camera continue to update independently.
+ root.updateMatrixWorld(true)
+ root.traverse(obj=>{obj.matrixAutoUpdate=false;obj.matrixWorldAutoUpdate=false})
  lighting()
  if(gl.extensions.has('OES_texture_float_linear'))prepareShadows(sun,scene)
  fbo()

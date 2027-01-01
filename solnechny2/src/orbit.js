@@ -9,13 +9,42 @@ export class FrameControls extends OrbitControls {
     this.pending=true
     return false
   }
+  // Exact critically damped response to each new target. Retain angular
+  // velocity between input samples, even when touch events arrive at
+  // half the refresh rate. Clamp on reversals to avoid overshoot.
+  speed={theta:0,phi:0}
+  remaining(axis,dt,decay){
+    const delta=this._sphericalDelta[axis]
+    const v=this.speed[axis]
+    const speed=delta*v>0?v:0
+    const change=(delta*54-speed)*dt
+    const rest=(delta+change)*decay
+    if(rest*delta<=0||Math.abs(rest)<1e-6){
+      this.speed[axis]=0
+      return 0
+    }
+    this.speed[axis]=(speed+54*change)*decay
+    return rest
+  }
   step(seconds) {
     this.pending=false
-    // Keep inertia constant in real time across 30, 60 and 120 Hz displays.
-    this.dampingFactor=seconds>.18?1:-Math.expm1(-Math.max(seconds,.001)/.032)
-    return super.update()
+    const dt=Math.max(seconds,.001),decay=dt>.18?0:Math.exp(-54*dt)
+    const angles=this._sphericalDelta
+    const theta=this.remaining('theta',dt,decay),phi=this.remaining('phi',dt,decay)
+    // OrbitControls applies a common factor to orbit and pan. Keep the
+    // original pan inertia and integrate the two angles separately.
+    this.rotated=Math.abs(angles.theta-theta)+Math.abs(angles.phi-phi)>1e-6
+    const alpha=this.dampingFactor=decay?-Math.expm1(-dt/.032):1
+    angles.theta=(angles.theta-theta)/alpha
+    angles.phi=(angles.phi-phi)/alpha
+    const changed=super.update()
+    angles.theta=theta
+    angles.phi=phi
+    return changed
   }
   cancelMomentum() {
+    this.rotated=false
+    this.speed.theta=this.speed.phi=0
     this._sphericalDelta.set(0,0,0)
     this._panOffset.set(0,0,0)
     this._scale=1

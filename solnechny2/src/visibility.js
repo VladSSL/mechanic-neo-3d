@@ -54,7 +54,7 @@ export function indexRanges(mesh,id){
        if(a<x)x=a;if(b<y)y=b;if(c<z)z=c
        if(a>X)X=a;if(b>Y)Y=b;if(c>Z)Z=c
      }
-     chunks.push({indices:t.subarray(i,stop),active:true,box:new T.Box3(
+     chunks.push({indices:t.subarray(i,stop),offset:i,box:new T.Box3(
        new T.Vector3(x,y,z),new T.Vector3(X,Y,Z)).expandByScalar(.003)})
    }
    runs.push({g,chunks})
@@ -77,22 +77,26 @@ export function updateRanges(camera,root,cast){
    if(!cast&&!frustum.intersectsSphere(boundingSphere))continue
    const test=!cast&&occlude&&selectCores(boundingSphere)
    for(const {g,chunks} of runs){
-     let changed=false
+     // Compact in original order. A chunk at the same destination still
+     // has the right indices. A hidden chunk forfeits its slot, since a
+     // later one may have overwritten it before it reappears.
+     let dst=g.start,first=Infinity,last=0
      for(const c of chunks){
-       // Include off-camera geometry whenever rebuilding the sun's map.
-       const keep=cast||(frustum.intersectsBox(c.box)&&(!test||!hidden(c.box)))
-       if(keep!==c.active){c.active=keep;changed=true}
-     }
-     if(!changed)continue
-     let dst=g.start
-     for(const c of chunks){
-       if(!c.active)continue
-       index.array.set(c.indices,dst)
+       if(!cast&&(!frustum.intersectsBox(c.box)||(test&&hidden(c.box)))){
+         c.offset=-1
+         continue
+       }
+       if(c.offset!==dst){
+         index.array.set(c.indices,dst)
+         c.offset=dst
+         if(dst<first)first=dst
+         last=dst+c.indices.length
+       }
        dst+=c.indices.length
      }
      g.count=dst-g.start
-     if(g.count){
-       index.addUpdateRange(g.start,g.count)
+     if(last>first){
+       index.addUpdateRange(first,last-first)
        index.needsUpdate=true
      }
    }
