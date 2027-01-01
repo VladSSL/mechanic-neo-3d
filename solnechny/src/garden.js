@@ -1,0 +1,168 @@
+import * as T from 'three'
+
+// Poly Haven (CC0), from the planted courtyard in the Blender scene.
+// Each entry keeps the original diffuse multiplier in linear RGB.
+const colors = {
+  tree_small_02: [.70, .73, .79],
+  tree_small_02_branch: [.70, .73, .79],
+  tree_small_02_leaves: [.96, 1.21, 1.11],
+  shrub_02: [.61, .85, .69],
+  shrub_04: [.96, 1.21, 1.11],
+  grass_medium_02: [.83, .975, .73],
+  dandelion_01: [.96, 1.21, 1.11]
+}
+const path = './assets/garden/'
+const gardenState = new WeakMap()
+
+async function geometryData() {
+  const res = await fetch(path + 'plants.bin')
+  if (!res.ok) throw new Error('Garden geometry: HTTP ' + res.status)
+  const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const size = new DataView(buf).getUint32(0, true)
+  const models = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, size)))
+  const start = 4 + size
+  function geometry(b) {
+    const g = new T.BufferGeometry()
+    const coords = new Uint16Array(buf, start + b.p, b.v * 3)
+    const p = new Float32Array(coords.length)
+    for (let i = 0; i < coords.length; i++) p[i] = b.a[i % 3] + coords[i] * b.s[i % 3]
+    g.setAttribute('position', new T.BufferAttribute(p, 3))
+    g.setAttribute('normal', new T.BufferAttribute(new Int8Array(buf, start + b.n, b.v * 3), 3, true))
+    g.setAttribute('color', new T.BufferAttribute(new Uint8Array(buf, start + b.c, b.v * 3), 3, true))
+    g.setAttribute('uv', new T.BufferAttribute(new Uint16Array(buf, start + b.uv, b.v * 2), 2, true))
+    const Index = b.v < 65536 ? Uint16Array : Uint32Array
+    g.setIndex(new T.BufferAttribute(new Index(buf, start + b.i, b.f), 1))
+    g.computeBoundingSphere()
+    return g
+  }
+  return models.map(model => ({
+    name: model.name,
+    matrices: new Float32Array(buf, start + model.tx, 16 * model.count),
+    parts: model.b.map(b => ({ material: b.m, range: b.d || Infinity, geometry: geometry(b) }))
+  }))
+}
+
+async function gardenMaterials(paint) {
+  const loader = new T.TextureLoader()
+  const result = {}
+  await Promise.all([...Object.keys(colors), 'tufts', 'stakes', 'metal'].map(async name => {
+    const map = colors[name] ? await loader.loadAsync(path + name + '.webp') : null
+    const leaf = !!map && !['tree_small_02', 'tree_small_02_branch'].includes(name)
+    if (map) {
+      map.colorSpace = T.SRGBColorSpace
+      map.anisotropy = 2
+    }
+    const mat = new T.MeshLambertMaterial({
+      map, color: new T.Color(...(colors[name] || [1, 1, 1])), side: T.DoubleSide,
+      vertexColors: true, alphaTest: leaf ? .39 : 0
+    })
+    if (leaf) mat.color.multiply(new T.Color(.35, .415, .22))
+    else mat.color.multiplyScalar(.69)
+    mat.shadowSide = T.DoubleSide
+    // Match the Blender leaf mix of diffuse and transmitted light. Apply the
+    // same sun shadow to both terms to retain fine cutouts in the canopy.
+    mat.customProgramCacheKey = () => leaf ? 'garden-foliage' : 'garden-solid'
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.gardenPaint = paint
+      shader.fragmentShader = 'uniform float gardenPaint;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(.674,.664,.63), diffuseColor.rgb, gardenPaint);'
+      )
+      if (leaf) {
+        const lighting = T.ShaderChunk.lights_lambert_pars_fragment.replace(
+          'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
+          'float incidence = dot(geometryNormal, directLight.direction);\nfloat dotNL = .68 * max(incidence, 0.) + .32 * max(-incidence, 0.);'
+        )
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>', lighting)
+      }
+    }
+    result[name] = mat
+  }))
+  return result
+}
+
+export async function loadGarden() {
+  const paint = { value: 1 }
+  const [models, materials] = await Promise.all([geometryData(), gardenMaterials(paint)])
+  const group = new T.Group()
+  group.name = 'Сад'
+  for (const model of models) {
+    const count = model.matrices.length / 16
+    // Bounding radius for the complete plant, including its transformed crown.
+    // Retain the simplified shadow caster when a tree is outside the view.
+    const first = model.parts[0].material
+    model.radius = first === 'tree_small_02' ? 9 :
+      first.startsWith('shrub') ? 2.5 : first === 'stakes' ? Infinity : .85
+    model.levels = []
+    model.lod = new Int8Array(count).fill(-1)
+    for (const part of model.parts) {
+      const mesh = new T.InstancedMesh(part.geometry, materials[part.material], count)
+      mesh.name = model.name + ' / ' + part.material
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.count = 0
+      mesh.frustumCulled = false // the active subset changes as the camera moves
+      mesh.receiveShadow = true
+      mesh.castShadow = !['tufts','dandelion_01','grass_medium_02'].includes(part.material)
+      mesh.visible = false
+      group.add(mesh)
+      let level = model.levels.find(l => l.range === part.range)
+      if (!level) model.levels.push(level = {range: part.range, meshes: []})
+      level.meshes.push(mesh)
+    }
+  }
+  gardenState.set(group, {models, paint, last: new T.Matrix4()})
+  return group
+}
+
+// The original object-to-world transforms are stored once in Blender Z-up
+// coordinates. Only the membership of each instance buffer varies with range.
+const eye = new T.Vector3(), view = new T.Matrix4(), bounds = new T.Sphere()
+const frustum = new T.Frustum(), color = new T.Color()
+export function setGarden(group, {colored, camera}) {
+  const state = gardenState.get(group)
+  if (!state) return
+  state.paint.value = colored ? 1 : 0
+  eye.set(camera.position.x, -camera.position.z, camera.position.y)
+  camera.updateMatrixWorld()
+  view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+  if (view.equals(state.last)) return
+  state.last.copy(view)
+  frustum.setFromProjectionMatrix(view)
+  for (const {matrices, lod, levels, radius} of state.models) {
+    bounds.radius = radius
+    let changed = false
+    for (let i = 0; i < lod.length; i++) {
+      const k = 16 * i
+      const x = matrices[k+12] - eye.x, y = matrices[k+13] - eye.y, z = matrices[k+14] - eye.z
+      const distance2 = x*x + y*y + z*z
+      let j = 0
+      while (j < levels.length && distance2 > levels[j].range ** 2) j++
+      if (j < levels.length) {
+        bounds.center.set(matrices[k+12], matrices[k+14], -matrices[k+13])
+        if (!frustum.intersectsSphere(bounds)) {
+          j = levels.at(-1).range === Infinity ? levels.length - 1 : levels.length
+        }
+      }
+      if (lod[i] !== j) { lod[i] = j; changed = true }
+    }
+    if (!changed) continue
+    for (const level of levels) for (const mesh of level.meshes) mesh.count = 0
+    for (let i = 0; i < lod.length; i++) {
+      const level = levels[lod[i]]
+      if (!level) continue
+      // Deterministic per-instance brightness in the source material's range.
+      const variation = .71 + .58 * ((i * .61803398875 + .5) % 1)
+      for (const mesh of level.meshes) {
+        const slot = mesh.count++
+        mesh.instanceMatrix.array.set(matrices.subarray(16*i, 16*i+16), 16*slot)
+        mesh.setColorAt(slot, color.setRGB(variation, variation, variation))
+      }
+    }
+    for (const level of levels) for (const mesh of level.meshes) {
+      mesh.visible = mesh.count > 0
+      if (!mesh.visible) continue
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
+      mesh.boundingSphere = null
+    }
+  }
+}

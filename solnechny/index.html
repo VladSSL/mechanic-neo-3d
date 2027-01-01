@@ -7,14 +7,14 @@
 <meta name="description" content="Двор в Солнечном, Екатеринбург. Интерактивный макет 100 × 100 м из Blender. Дневной и вечерний свет, материалы и восемь этапов визуализации.">
 <meta name="theme-color" content="#f3f2ed">
 <link rel="icon" href="./assets/sun.svg"><link rel="preload" href="./assets/manrope-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./viewer.css">
+<link rel="stylesheet" href="./viewer.css?v=court">
 </head>
 <body>
 <div id="app">
  <main id="viewport" aria-label="Интерактивная модель квартала">
   <div id="stage"></div>
   <div id="gallery" hidden><img id="art" alt="Визуализация в Blender"></div>
-  <div id="pre"><img src="./img/render0.webp" alt="Общий вид участка"><div id="progress" role="status"><span></span>Загружаю модель</div></div>
+  <div id="pre"><img src="./img/poster.webp" alt="Вид со двора на корпуса и площадку"><div id="progress" role="status"><span></span>Загружаю модель</div></div>
  </main>
  <header>
   <div class="identity"><img src="./assets/sun.svg" alt="" width="46" height="46"><div><h1>Солнечный</h1><div class="address">Екатеринбург <i>·</i> бульвар Вдохновения, 4</div></div></div>
@@ -46,12 +46,12 @@
  <div class="badge"><i data-icon="ruler"></i><b id="extent">100 × 100 м</b></div>
  <footer><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a><span>·</span><a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a></footer>
  <dialog id="about" class="pill"><div class="phead"><strong>О проекте</strong><button id="closeInfo" aria-label="Закрыть"><i data-icon="close"></i></button></div>
-  <p>Екатеринбург, Солнечный, бульвар Вдохновения, 4. В квадрат 100 × 100 м попадает двор и часть зданий. Чтобы увидеть оба корпуса целиком, откройте ракурс «Корпуса».</p>
+  <p>Екатеринбург, Солнечный, бульвар Вдохновения, 4. Модель включает двор 100 × 100 м и оба корпуса целиком. Ракурс «Корпуса» показывает здания без двора.</p>
   <h2>Управление</h2><p>Поверните модель пальцем или левой кнопкой мыши. Сведите два пальца или прокрутите колесо, чтобы изменить масштаб. Двигайте двумя пальцами или правой кнопкой, чтобы сместить вид. Двойное нажатие приближает выбранное место.</p>
   <p>В «8 этапах» линия разделяет предыдущий и текущий этап. В «3D-модели» сравнение показывает исходный макет слева и ваши настройки справа. В разделе «Рендеры» собраны пять готовых кадров из Blender.</p>
-  <h2>Данные и материалы</h2><p>Контуры зданий и линии улиц взяты из <a href="https://www.openstreetmap.org/relation/20015735" target="_blank" rel="noopener">OpenStreetMap</a>. Высоты секций, окна, растения и расположение объектов двора воссозданы приблизительно. Для вида в браузере упрощена листва. Освещение художественное.</p>
+  <h2>Данные и материалы</h2><p>Контуры зданий и линии улиц взяты из <a href="https://www.openstreetmap.org/relation/20015735" target="_blank" rel="noopener">OpenStreetMap</a>. Высоты секций, окна, растения и расположение объектов двора воссозданы приблизительно. В основе модели лежит та же сцена Blender, что и в ролике. Браузер рассчитывает прямой свет и тени в реальном времени. Для рассеянного света и отражений используются заранее рассчитанные карты. Детализация листвы зависит от расстояния до камеры.</p>
   <p><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><br>Blender 4.3 · Three.js · <a href="./assets/licenses.txt" target="_blank">Лицензии</a></p><p id="phlist"></p>
  </dialog>
 </div>
-<script defer src="./app.js?v=solnechny-4k"></script>
+<script defer src="./app.js?v=courtyard-agx-1"></script>
 </body></html>

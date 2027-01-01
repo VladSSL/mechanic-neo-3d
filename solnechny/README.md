@@ -7,8 +7,11 @@
 ## Устройство сайта
 
 - `index.html` и `viewer.css` задают интерфейс. В папке `src` находятся исходные модули интерфейса и визуализации.
-- `assets/district-a.bin` и `assets/district-b.bin` составляют один сжатый поток геометрии. В нём записаны JSON-заголовок, координаты, индексы треугольников, ссылки на материалы и матрицы экземпляров растительности. Модель получена из проекта Blender, листва адаптирована для браузера.
-- В каждом наборе текстур карта c передаёт цвет, n — нормали, r — затенение и шероховатость в красном и зелёном каналах. Панорама неба используется для отражений. Тени, свет и постобработка рассчитываются в браузере.
+- Геометрия взята из исходной сцены ролика Solnechny_Flight_Portable.blend. Ракурсы «Со двора» и «Площадка» используют положение и фокусное расстояние камеры на кадрах 1 и 151. При другом соотношении сторон экрана меняется видимая область. В 3D-режиме нет видеоплеера. После загрузки постер скрыт.
+- В `assets/courtyard-0.bin` … `courtyard-2.bin` хранится единый gzip-поток. В нём находятся заголовок JSON, вершины, UV, индексы, материалы и запечённая освещённость сцены. В `garden/plants.bin` записаны геометрия и матрицы экземпляров растений. На расстоянии используются упрощённые варианты. Загрузку и подготовку материалов выполняют `src/courtyard.js` и `src/garden.js`.
+- `relief-*.webp` передают нормали, `finish-*.webp` — затенение и шероховатость в красном и зелёном каналах. На устройствах с ограниченными ресурсами применяются компактные карты `n` и `r`.
+- Прямое освещение, тени и направление отражения зависят от текущих настроек и камеры. В `src/mirrors.js` луч пересекает плоскости фасадов. Для отражений служат `walls.webp`, `yard.webp` и панорама `courtyard-sky.webp`. Рассеянный свет земли записан в `indirect.webp`. Эти данные рассчитаны при дневном освещении и не пересчитываются при смене времени суток.
+- `src/film.js` выполняет обработку в линейном RGB и применяет таблицу 64³ из `film.png`, рассчитанную через OCIO Blender 4.3.2 с AgX Medium High Contrast, +0,078 EV. [AgX](https://github.com/EaryChow/AgX) разработали Troy Sobotka, Zijun Eary Zhou, Mark Faderbauer и Sakari Kapanen. Отражения, свет в тени, свечение и листва в WebGL могут отличаться от офлайн-рендера Cycles.
 - Сначала загружаются лёгкие карты цвета `c0.webp`…`c7.webp`. После первого кадра браузер автоматически заменяет их на `c0-4k.ktx2`…`c7-4k.ktx2` (4096 × 4096, sRGB, 13 уровней детализации). Когда все восемь карт готовы, во вкладке «Текстуры» появляется отметка «4K». Если один файл недоступен, для этого материала остаётся исходная карта. Для 4К нужны WebAssembly, поддержка текстур размером от 4096 пикселей и сжатия BPTC, ETC2 или S3TC с sRGB.
 - Карты цвета подготовлены из восьми оригиналов Poly Haven в порядке `slugs` в `src/app.js`. Команда для каждого файла — `basisu -ktx2 -q 255 -comp_level 1 -y_flip -mipmap -mip_srgb -file INPUT.jpg -output_file assets/cN-4k.ktx2` (Basis Universal 1.16.4, N от 0 до 7). В `means4K` записаны средние значения линейного RGB декодированных карт. Файлы `basis_transcoder.js` и `basis_transcoder.wasm` в `assets/basis/` взяты из `three@0.174.0/examples/jsm/libs/basis/` без изменений.
 - Для повторной сборки установите в рабочей копии `three@0.174.0` и `esbuild@0.25.6`. Выполните `npx esbuild src/app.js --bundle --minify --legal-comments=none --target=es2020 --outfile=app.js`. Готовая сборка уже находится рядом с HTML.
@@ -17,6 +20,6 @@
 
 Контуры и дороги © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Объект 20015735](https://www.openstreetmap.org/relation/20015735).
 
-[Poly Haven](https://polyhaven.com/license), CC0. Материалы Concrete Tile Facade, Brushed Concrete, Clean Asphalt, Rectangular Paving, Grass Ground, Fine Grained Wood, Rubberized Track, Park Sand. Небо Kloppenheim 05. Ссылки на каждый набор приведены в окне «О проекте».
+[Poly Haven](https://polyhaven.com/license), CC0. Материалы Concrete Tile Facade, Brushed Concrete, Clean Asphalt, Rectangular Paving, Grass Ground, Fine Grained Wood, Rubberized Track, Park Sand. Панорамы Kloppenheim 05 и Kloofendal 48d Partly Cloudy Pure Sky. Растения Tree Small 02, Shrub 02 и 04, Grass Medium 02, Dandelion 01. Ссылки на каждый набор приведены в окне «О проекте».
 
 [Лицензии Three.js и Manrope](assets/licenses.txt).

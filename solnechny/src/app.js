@@ -26,15 +26,15 @@ const steps=[
  ['Базовые цвета','Терракота, охра и светлая плитка выделяют секции дома.'],
  ['Фактуры','Фототекстуры добавляют швы, рельеф и разный блеск поверхностей.'],
  ['Площадки','Во дворе появляются деревянные качели, горки и спортивные перекладины.'],
- ['Зелень и масштаб','Деревья, кустарники, прохожие и машины показывают масштаб двора.'],
- ['Стекло и небо','В стекле отражаются облака, на металле видны блики.'],
- ['Солнце и обработка','Направленный свет и тени добавляют глубину. Цветокоррекция объединяет изображение.']
+ ['Зелень и масштаб','Деревья, кустарники, трава и машины показывают масштаб двора.'],
+ ['Стекло и небо','В окнах отражаются соседние корпуса и облака. За стеклом видны шторы.'],
+ ['Солнце и обработка','Солнечный свет, мягкие тени, отражённый свет двора и цветокоррекция AgX из Blender.']
 ]
-const slugs=['concrete_tile_facade','brushed_concrete','clean_asphalt','rectangular_paving','grass_ground','fine_grained_wood','rubberized_track','park_sand','kloppenheim_05']
-id('phlist').innerHTML='Материалы и небо — Poly Haven, CC0.<br>'+slugs.map((x,i)=>`<a target="_blank" rel="noopener" href="https://polyhaven.com/a/${x}">${[...names,'Kloppenheim 05'][i]}</a>`).join(' · ')
+const slugs=['concrete_tile_facade','brushed_concrete','clean_asphalt','rectangular_paving','grass_ground','fine_grained_wood','rubberized_track','park_sand','kloppenheim_05','kloofendal_48d_partly_cloudy_puresky']
+id('phlist').innerHTML='Материалы и небо — Poly Haven, CC0.<br>'+slugs.map((x,i)=>`<a target="_blank" rel="noopener" href="https://polyhaven.com/a/${x}">${[...names,'Kloppenheim 05','Kloofendal 48d Pure Sky'][i]}</a>`).join(' · ')
 const palette=['#d29c79','#989798','#52555a','#b9b4aa','#72934b','#c48c52','#db935e','#ddc5a0']
-function original(){return {texturesOn:true,colorOn:true,lighting:true,shadows:true,reflections:true,fx:true,tex:Array(8).fill(true),custom:Array(8).fill(null),az:11,elev:55,warm:29,intensity:102,ev:2,contrast:4,sat:4,bloom:10,vignette:13,mapBase:true,mapNormal:true,mapRough:true,mapAO:true,evOn:true,contrastOn:true,satOn:true,bloomOn:true,vignetteOn:true}}
-const opt=original(),ui={mode:'view',cam:0,step:7,tab:'textures',split:false,pos:.5,panel:!small()}
+function original(){return {texturesOn:true,colorOn:true,lighting:true,shadows:true,reflections:true,fx:true,tex:Array(8).fill(true),custom:Array(8).fill(null),az:75.54,elev:60,warm:40,intensity:100,ev:0,contrast:0,sat:0,bloom:10,vignette:13,mapBase:true,mapNormal:true,mapRough:true,mapAO:true,evOn:true,contrastOn:true,satOn:true,bloomOn:true,vignetteOn:true}}
+const opt=original(),ui={mode:'view',cam:2,step:7,tab:'textures',split:false,pos:.5,panel:false}
 let mapMode=false,available=true,loaded=false,fullResolution=false,toastT,wasSmall=small(),gscale=1,gx=0,gy=0
 const ar=(el,active)=>el.setAttribute('aria-pressed',String(active))
 function notify(s,ms=2900){clearTimeout(toastT);id('status').hidden=false;id('status').textContent=s;toastT=setTimeout(()=>id('status').hidden=true,ms)}
@@ -66,8 +66,8 @@ function list(){
    h=toggle('colorOn','Базовые цвета')+'<p class="small">При отключении останется светлый макет. Чтобы изменить оттенок, нажмите на образец.</p>'
    h+=names.map((n,i)=>`<label class="sub">${n}<input type="color" aria-label="Цвет · ${n}" data-color="${i}" value="${opt.custom[i]||palette[i]}"></label>`).join('')
  }else if(ui.tab==='light'){
-   h=toggle('lighting','Солнечный свет')+`<div class="swatches">${['Утро','День','Вечер'].map((s,i)=>`<button data-preset="${i}" class="${opt.lighting&&opt.az===[-18,11,148][i]?'active':''}">${s}</button>`).join('')}</div>`
-   h+=toggle('shadows','Тени',opt.shadows&&opt.lighting)+toggle('reflections','Отражения неба')
+   h=toggle('lighting','Солнечный свет')+`<div class="swatches">${['Утро','День','Вечер'].map((s,i)=>`<button data-preset="${i}" class="${opt.lighting&&opt.az===[-18,75.54,148][i]?'active':''}">${s}</button>`).join('')}</div>`
+   h+=toggle('shadows','Тени',opt.shadows&&opt.lighting)+toggle('reflections','Отражения в окнах')
    h+=range('az','Направление',-180,180,'°')+range('elev','Высота солнца',8,86,'°')+range('intensity','Сила света',0,165,'%')+range('warm','Теплота',-100,100)
  }else{
    h=toggle('fx','Постобработка')+range('ev','Экспозиция',-100,100)+range('contrast','Контраст',-40,40,'%')+range('sat','Насыщенность',-100,75,'%')+range('bloom','Свечение',0,100,'%')+range('vignette','Виньетка',0,75,'%')
@@ -94,7 +94,7 @@ function shell(fit=false){
  else drawPhoto()
 }
 function drawPhoto(){
- const art=id('art');art.src='./img/render'+ui.cam+'.webp';art.alt=cams[ui.cam]+' · Blender'
+ const art=id('art');art.src='./img/render'+ui.cam+'.webp?v=court';art.alt=cams[ui.cam]+' · Blender'
  gscale=1;gx=gy=0;gdraw()
 }
 function gdraw(){
@@ -128,7 +128,7 @@ function mode(m){
  shell(false);if(m!=='gallery'&&prev!==m)setView(ui.cam,true)
  dirty(true)
 }
-id('cameras').innerHTML=cams.map((n,i)=>`<button data-cam="${i}"><img alt="" draggable="false" src="./img/s${i}.webp">${n}</button>`).join('')
+id('cameras').innerHTML=cams.map((n,i)=>`<button data-cam="${i}"><img alt="" draggable="false" src="./img/s${i}.webp?v=court">${n}</button>`).join('')
 $$('[data-cam]').forEach(e=>e.onclick=()=>select(+e.dataset.cam))
 $$('[data-mode]').forEach(e=>e.onclick=()=>mode(e.dataset.mode))
 $$('[data-tab]').forEach(e=>e.onclick=()=>{ui.tab=e.dataset.tab;mapMode=false;id('options').scrollTop=0;list();layout(false);slide()})
@@ -140,7 +140,7 @@ id('options').addEventListener('click',e=>{
  const {switch:k,step,preset}=row.dataset
  if(step!=null){setStep(+step);return}
  if(preset!=null){
-  const [az,elev,warm,intensity]=[[-18,32,58,92],[11,55,29,102],[148,18,95,73]][+preset]
+  const [az,elev,warm,intensity]=[[-18,32,58,92],[75.54,60,40,100],[148,18,95,73]][+preset]
   Object.assign(opt,{lighting:true,az,elev,warm,intensity})
  }else if(k?.match(/^m\d/)){
    const i=+k[1]
@@ -223,7 +223,7 @@ function fallback(e){
 }
 document.addEventListener('gpuLost',fallback)
 boot(opt,ui).then(()=>{
- loaded=true;shell(false);id('pre').style.opacity=0;setTimeout(()=>id('pre').hidden=true,350)
+ loaded=true;id('splitArea').hidden=ui.mode==='gallery'||!ui.split;id('pre').style.opacity=0;setTimeout(()=>id('pre').hidden=true,350)
  load4K().then(ok=>{
    fullResolution=ok
    const label=id('texQuality')

@@ -13,7 +13,7 @@ i[data-icon]{display:inline-flex;align-items:center;justify-content:center;flex-
 #viewport{touch-action:none;outline:none}
 #stage canvas{display:block;width:100%;height:100%;cursor:grab;outline:none}#stage canvas:active{cursor:grabbing}
 #pre{display:flex;align-items:center;justify-content:center;background:#d7d6d2;transition:opacity .33s;pointer-events:none}
-#pre img{position:absolute;max-height:88%;max-width:95%;left:var(--cx);transform:translateX(-50%);mix-blend-mode:darken;object-fit:contain}
+#pre img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #progress{position:absolute;left:var(--cx);transform:translate(-50%,-50%);top:49%;border-radius:28px;background:#191b19e8;color:white;font-weight:700;display:flex;padding:15px 20px;gap:11px;align-items:center;white-space:nowrap}
 #progress span{border-radius:100%;border:2px solid #fff6;border-right-color:#fff;height:16px;width:16px;animation:load 1s linear infinite}@keyframes load{to{transform:rotate(360deg)}}
 header,.identity,.topRight,.segmented,.badge,#bottom,footer,#cameras,.panelBottom,.phead,#tabs,.toggle,.sub,.ranges label,.stepHelp,.swatches{display:flex;align-items:center}
