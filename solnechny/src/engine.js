@@ -15,8 +15,8 @@ const pause=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 const scene=new T.Scene, root=new T.Group, camera=new T.PerspectiveCamera(21,1,.32,1800)
 root.rotation.x=-Math.PI/2;scene.add(root)
 const layers={},surfaces={}
-let beforeTarget,onlySplit=false;let gl,quad,controls,renderTarget,sun,hemi,shadowFloor,contact,sky,options,ui
-let moving=false,settleTimer,playing=false,needsPaint=true,tw=null,ready=false,shadowDirty=true,prevFrame=0,W,H,dpr,sw,sh,cx,cy,viewW,viewH,full=false
+let beforeTarget,onlySplit=false,samples=[],maxSide,lowMemory;let gl,quad,controls,renderTarget,sun,hemi,shadowFloor,contact,sky,options,ui
+let loadingMaps=true,moving=false,settleTimer,playing=false,needsPaint=true,tw=null,ready=false,shadowDirty=true,prevFrame=0,W,H,dpr,sw,sh,cx,cy,viewW,viewH,full=false
 const proj=new T.OrthographicCamera(-1,1,1,-1,0,1)
 const post=new T.Scene
 
@@ -32,6 +32,15 @@ const means4K=[
  [.1770185,.048238,.0371021],[.2658707,.1526599,.08261]
 ]
 export async function load4K(){
+ // The first frame is already native resolution. Wait for the 4K
+ // transfers to finish before drawing extra subpixel samples at rest.
+ try{return await upgradeMaps()}
+ finally{
+   loadingMaps=false
+   dirty()
+ }
+}
+async function upgradeMaps(){
  // Keep the preview maps on devices that would have to expand all 8 maps to RGBA.
  const supports=name=>gl.extensions.has(name)
  const compressed=supports('EXT_texture_compression_bptc')||supports('WEBGL_compressed_texture_etc')||
@@ -54,8 +63,6 @@ export async function load4K(){
      surface.userData.u.origin.value.set(...means4K[i])
      preview.dispose()
    }))
-   // Interaction already draws the new maps. Refresh an idle view just once.
-   dirty()
    results.forEach((r,i)=>{if(r.status==='rejected')console.warn('4K:',names[i],r.reason)})
    return results.every(r=>r.status==='fulfilled')
  }finally{
@@ -81,8 +88,16 @@ function lighting(){
 }
 function fbo(){
  renderTarget=new T.WebGLRenderTarget(1,1,{type:gl.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthBuffer:true,minFilter:T.LinearFilter,magFilter:T.LinearFilter})
- renderTarget.samples=0
- const un={first:{value:renderTarget.texture},hasBefore:{value:0},t:{value:renderTarget.texture},region:{value:new T.Vector2(1,1)},sz:{value:new T.Vector2(1,1)},ratio:{value:.5},grade:{value:1},filmLut:{value:filmLut},exposure:{value:1},contrast:{value:1},sat:{value:1},glow:{value:.1},vig:{value:.1}}
+ // Check the actual colour and depth formats. A multisampled canvas
+ // would have no effect on the offscreen render passed to the film shader.
+ const ctx=gl.getContext()
+ const counts=fmt=>Array.from(ctx.getInternalformatParameter(ctx.RENDERBUFFER,fmt,ctx.SAMPLES)||[])
+ const depths=counts(ctx.DEPTH_COMPONENT24)
+ samples=counts(renderTarget.texture.type===T.HalfFloatType?ctx.RGBA16F:ctx.RGBA8)
+   .filter(n=>depths.includes(n)&&n<=4).sort((a,b)=>b-a)
+ maxSide=min(ctx.getParameter(ctx.MAX_RENDERBUFFER_SIZE),gl.capabilities.maxTextureSize)
+ lowMemory=navigator.deviceMemory<=2||maxSide<8192
+ const un={edgeAA:{value:false},first:{value:renderTarget.texture},hasBefore:{value:0},t:{value:renderTarget.texture},region:{value:new T.Vector2(1,1)},sz:{value:new T.Vector2(1,1)},ratio:{value:.5},grade:{value:1},filmLut:{value:filmLut},exposure:{value:1},contrast:{value:1},sat:{value:1},glow:{value:.1},vig:{value:.1}}
  const shader=new T.ShaderMaterial({uniforms:un,depthWrite:false,depthTest:false,
  vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:compositeGLSL})
@@ -127,7 +142,7 @@ function assign(p,level){
      u.detail.value=enabled&&(!selective||p.mapBase)?detail[i]:0
      u.roughDetail.value=enabled&&(!selective||p.mapRough)?1:0
      m.normalScale.setScalar(enabled&&(!selective||p.mapNormal)?bump[i]:0)
-     m.aoMapIntensity=enabled&&(!selective||p.mapAO)?.6:0
+     m.aoMapIntensity=enabled&&(!selective||p.mapAO)?(i===0?.18:.6):0
    }
    m.envMapIntensity=windows?(i===9?.7:.16):0
  }
@@ -152,15 +167,17 @@ function paint(){
  if(!onlySplit){
    // Reuse the same buffers while orbiting. Restore supersampling on
    // release, even if the pointer stops without any further events.
-   const scale=moving||tw||playing?min(1,Math.sqrt((small()?480000:990000)/r.width/r.height)):1
-   const rw=Math.round(r.width*scale),rh=Math.round(r.height*scale)
+   const interacting=loadingMaps||moving||tw||playing
+   const rw=interacting?sw:r.width,rh=interacting?sh:r.height
    r.viewport.set(0,0,rw,rh)
    u.region.value.set(rw/r.width,rh/r.height)
+   u.edgeAA.value=r.samples===0
    gl.setClearColor(0,0)
    gl.setScissorTest(false)
    // Move the near plane to retain centimetre precision when viewed from above.
    camera.near=clamp((camera.position.distanceTo(controls.target)-96)*.56,.12,1300)
    camera.updateProjectionMatrix()
+   if(!split&&beforeTarget){beforeTarget.dispose();beforeTarget=null}
    if(split){
      if(!beforeTarget)beforeTarget=new T.WebGLRenderTarget(r.width,r.height,{type:r.texture.type,depthBuffer:true})
      beforeTarget.setSize(r.width,r.height)
@@ -210,13 +227,23 @@ function setupSize(){
    else cy-=H*.085
  }
  document.getElementById('app').style.setProperty('--cx',cx+'px')
- dpr=min(window.devicePixelRatio||1,isSmall?2:1.65,Math.sqrt(3100000/W/H))
- sw=Math.round(W*dpr);sh=Math.round(H*dpr)
- // Shade at up to twice the output resolution along each axis on 1x
- // displays. Limit working memory independently of the screen size.
- const aa=max(1,min(2/dpr,Math.sqrt((isSmall?2050000:2770000)/sw/sh)))
+ // Always use the same output pixels when moving and at rest. The
+ // larger viewport at rest only adds samples, it never upscales a crop.
+ const touch=matchMedia('(pointer:coarse)').matches
+ const pixels=lowMemory?3100000:touch?4608000:8294400
+ dpr=min(window.devicePixelRatio||1,Math.sqrt(pixels/W/H),maxSide/W,maxSide/H)
+ sw=max(1,Math.round(W*dpr));sh=max(1,Math.round(H*dpr))
+ const budget=lowMemory?1950000:touch?2800000:3686400
+ const aa=max(1,min(2/dpr,2,Math.sqrt(budget/sw/sh),maxSide/sw,maxSide/sh))
+ const w=Math.round(sw*aa),h=Math.round(sh*aa)
+ const sampleBudget=lowMemory?5900000:touch?11520000:16800000
+ const count=samples.find(n=>n*w*h<=sampleBudget)||0
  if(gl.domElement.width!==sw||gl.domElement.height!==sh)gl.setSize(sw,sh,false)
- renderTarget.setSize(Math.round(sw*aa),Math.round(sh*aa))
+ if(renderTarget.samples!==count){
+   renderTarget.dispose()
+   renderTarget.samples=count
+ }
+ renderTarget.setSize(w,h)
  quad.material.uniforms.sz.value.set(sw,sh)
  project()
  if(ui.split&&Math.abs(ui.pos-.5)<.001)ui.pos=cx/W
@@ -281,7 +308,7 @@ export function zoom(scale){
  if(!ready)return
  tw=null;camera.position.sub(controls.target).multiplyScalar(scale).add(controls.target);controls.update();dirty()
 }
-export function stop(){playing=false;let btn=document.getElementById('spin');btn.setAttribute('aria-pressed','false')}
+export function stop(){if(playing)dirty();playing=false;let btn=document.getElementById('spin');btn.setAttribute('aria-pressed','false')}
 export function spin(){playing=!playing;document.querySelector('#spin').setAttribute('aria-pressed',String(playing));dirty()}
 function point(clientX,clientY){
  const ray=new T.Raycaster()

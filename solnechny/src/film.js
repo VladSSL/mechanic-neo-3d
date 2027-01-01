@@ -1,3 +1,4 @@
+import {FXAAShader} from 'three/examples/jsm/shaders/FXAAShader.js'
 import { LinearFilter, NoColorSpace, TextureLoader } from 'three'
 
 // film.png is a 64³ RGB test chart processed through Blender 4.3.2's OCIO
@@ -32,6 +33,15 @@ vec3 filmColor(vec3 linear) {
 }
 `
 
+// Use Three's edge filter at 1:1 when hardware multisampling would
+// exceed the memory budget, or the current HDR format cannot use MSAA.
+// Its lookup must stay inside the active part of the framebuffer.
+const fxaa=FXAAShader.fragmentShader
+const edgeFilter=fxaa.slice(fxaa.indexOf('#define EDGE_STEP_COUNT'),fxaa.lastIndexOf('void main'))
+ .replace('return texture( tex2D, uv );',`
+    vec2 border=.5/vec2(textureSize(tex2D,0));
+    return texture(tex2D,clamp(uv,border,region-border));`)
+
 // Scene-linear compositing. The two sides of a comparison share an output
 // transform, but only the finished side receives the creative grading.
 export const compositeGLSL=filmGLSL+`
@@ -39,35 +49,57 @@ varying vec2 v;
 uniform sampler2D t,first;
 uniform float hasBefore,ratio,grade,exposure,contrast,sat,glow,vig;
 uniform vec2 sz,region;
+uniform bool edgeAA;
+${edgeFilter}
 float high(vec3 c){return max(c.r,max(c.g,c.b));}
-vec3 highlights(vec3 c){return c*max(0.,1.-1.26/max(1e-6,high(c)));}
+vec3 highlights(vec3 c){
+ if(any(isnan(c))||any(isinf(c)))return vec3(0.);
+ return c*max(0.,1.-1.26/max(1e-6,high(c)));
+}
 vec3 encodeRGB(vec3 x){
  return mix(12.92*x,1.055*pow(max(vec3(0.),x),vec3(1./2.4))-.055,step(vec3(.0031308),x));
 }
 vec3 decodeRGB(vec3 x){
  return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(vec3(.04045),x));
 }
-// Resolve in linear light before the display transform. A small tent
-// filter smooths fine edges even on monitors at the pixel budget.
-vec4 resolveFilm(sampler2D source,vec2 uv){
- vec2 o=.355*region/sz;
- uv=min(uv*region,region-.8/sz);
+// Resolve only the pixels covered by the current viewport. At 1:1
+// sample exact pixel centres, at 2:1 average a footprint of four texels.
+vec4 resolveFilm(sampler2D source,vec2 uv,bool filterEdges){
+ vec2 texel=1./vec2(textureSize(source,0));
+ vec2 halfTexel=texel*.5;
+ vec2 o=max(vec2(0.),.5*(region/sz-texel));
+ uv=clamp(uv*region,halfTexel+o,region-halfTexel-o);
+ if(max(o.x,o.y)<1.e-7){
+   if(filterEdges)return ApplyFXAA(source,texel,uv);
+   return texture2D(source,uv);
+ }
  return .25*(texture2D(source,uv-o)+texture2D(source,uv+o)
        +texture2D(source,uv+vec2(o.x,-o.y))+texture2D(source,uv+vec2(-o.x,o.y)));
 }
+// A degenerate triangle can produce a non-finite fragment at the
+// viewport boundary on software WebGL. Do not spread it across the LUT.
+vec4 finitePixel(sampler2D source,vec2 uv,vec4 color){
+ if(!any(isnan(color))&&!any(isinf(color)))return color;
+ vec2 stepUV=1./vec2(textureSize(source,0));
+ vec4 nearby=texture2D(source,clamp(uv*region,stepUV*2.5,region-stepUV*2.5));
+ if(!any(isnan(nearby))&&!any(isinf(nearby)))return nearby;
+ return texture2D(source,clamp(uv*region+(vec2(.5)-uv)*stepUV*6.,stepUV,region-stepUV));
+}
 void main(){
  bool left=hasBefore>.5 && v.x<ratio;
- vec4 sampleColor=left?resolveFilm(first,v):resolveFilm(t,v);
+ vec4 sampleColor=left?resolveFilm(first,v,true):resolveFilm(t,v,edgeAA);
+ sampleColor=left?finitePixel(first,v,sampleColor):finitePixel(t,v,sampleColor);
  vec3 c=sampleColor.rgb;
  vec2 q=v*2.-1.;
  float x=q.x*q.x, y=q.y*q.y;
  if(!left && grade>.5){
    vec3 halo=vec3(0.);
+   vec2 margin=.5/vec2(textureSize(t,0));
    if(glow>0.){
      for(int i=0;i<12;i++){
        float f=float(i)+.5;
        vec2 off=vec2(cos(f*2.4),sin(f*2.4))*(1.+f*f*.16)/sz;
-       halo+=highlights(texture2D(t,min((v+off)*region,region-.8/sz)).rgb);
+       halo+=highlights(texture2D(t,clamp((v+off)*region,margin,region-margin)).rgb);
      }
    }
    c+=glow*(.774*highlights(c)+(.226/12.)*halo);

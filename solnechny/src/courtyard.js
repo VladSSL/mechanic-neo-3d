@@ -5,7 +5,7 @@ import {mirrorGLSL} from './mirrors.js'
 // the diffuse irradiance calculated on the static surfaces of the courtyard.
 export async function loadCourtyard(){
  const chunks=await Promise.all([0,1,2].map(async n=>{
-   const res=await fetch('./assets/courtyard-'+n+'.bin?v=joint2')
+   const res=await fetch('./assets/courtyard-'+n+'.bin?v=joint3')
    if(!res.ok)throw Error('Courtyard: HTTP '+res.status)
    return res.arrayBuffer()
  }))
@@ -33,8 +33,11 @@ export async function loadCourtyard(){
        pos[j+1]=(y+=values[count+i])/10000
        pos[j+2]=(z+=values[count*2+i])/10000
        const scale=4096*(periods[r[0]]||1)
-       uv[i*2]=(u+=values[count*3+i])/scale
-       uv[i*2+1]=(v+=values[count*4+i])/scale
+       // Six tiles per repeat. Align the colour, relief and AO sheets with
+       // the analytic joints instead of projecting a second grid over them.
+       const ceramic=r[0]===0
+       uv[i*2]=(u+=values[count*3+i])/(ceramic?4096*6*.603:scale)
+       uv[i*2+1]=(v+=values[count*4+i])/(ceramic?4096*6*.7575:scale)
        for(let c=0;c<3;c++){
          color[j+c]=Math.round(255*Math.sqrt(r[c+1]))
          light[j+c]=attr[(c+1)*count+i]
@@ -78,7 +81,7 @@ export async function loadCourtyard(){
  }
 }
 
-export const periods=[2.89,1.73,2.87,2.52,2.61,1.60,1.02,2.34]
+export const periods=[1,1.73,2.87,2.52,2.61,1.60,1.02,2.34]
 export const bump=[.023,.61,.60,.75,.76,.49,.87,.61]
 export const detail=[.105,.77,.90,.93,.88,.91,.97,.89]
 
@@ -200,12 +203,12 @@ export function makeSurface(i,imgs,means,indirect){
       vec2 px=max(fwidth(m),vec2(.0001));
       // Solid end bays have UVs aligned to the 6 x 5 physical joint grid.
       // Preserve visible joint coverage as a tile shrinks below ten pixels.
-      vec2 halfJoint=.004+min(vec2(.013),px*.19);
+      vec2 halfJoint=.005+min(vec2(.007),px*.089);
       vec2 line=clamp((px*.5+halfJoint-edge)/px,vec2(0.),min(vec2(1.),2.*halfJoint/px));
       float grout=max(line.x,line.y);
-      float panel=mix(.946,1.045,variation(floor(cell)));
+      float panel=mix(.97,1.028,variation(floor(cell)));
       float relief=mix(panel,.14,grout);
-      return mix(relief, .986, smoothstep(.13,.51,max(px.x,px.y)));
+      return mix(relief,.983,smoothstep(.08,.29,max(px.x,px.y)));
     }
    `+s.fragmentShader
    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','')
@@ -218,7 +221,7 @@ export function makeSurface(i,imgs,means,indirect){
        vec3 tex=texture2D(map,vMapUv).rgb;
        diffuseColor.rgb*=mix(vec3(1.),tex/origin,detail);
        ${i===5?'diffuseColor.rgb*=mix(vec3(1.),vec3(.784,.803,.862),baked*paint);':''}
-       ${i===0?'diffuseColor.rgb*=mix(1.,tiling(vMapUv*2.89),min(1.,detail*10.));':''}
+       ${i===0?'diffuseColor.rgb*=mix(1.,tiling(vMapUv*6.*vec2(.603,.7575)),min(1.,detail*10.));':''}
        float stain=sin(vPoint.x*.37+sin(vPoint.z*.68))*sin(vPoint.y*.58-vPoint.z*.73);
        diffuseColor.rgb*=1.+.025*stain*min(1.,detail*10.);
      #endif
@@ -228,7 +231,7 @@ export function makeSurface(i,imgs,means,indirect){
    // sunlight grazes a wall. A single large bias would detach ground shadows.
    .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace(
      'directionalLightShadow.shadowBias,',
-     'directionalLightShadow.shadowBias - clamp(1. / max(.12, abs(dot(geometryNormal, directLight.direction))) - 1.4, 0., 6.) * .000132,'
+     'directionalLightShadow.shadowBias - clamp(1. / max(.12, abs(dot(nonPerturbedNormal, directLight.direction))) - 1.4, 0., 6.) * .000132,'
    ))
    .replace('#include <roughnessmap_fragment>',`
      float roughnessFactor=vFinish.r;
@@ -250,7 +253,7 @@ export function makeSurface(i,imgs,means,indirect){
      #ifdef USE_AOMAP
        float occlusion=mix(1.,texture2D(aoMap,vAoMapUv).r,aoMapIntensity);
        reflectedLight.indirectDiffuse*=occlusion;
-       reflectedLight.directDiffuse*=occlusion;
+       ${i===0?'':'reflectedLight.directDiffuse*=occlusion;'}
      #endif
    `)
    .replace('#include <opaque_fragment>',`
