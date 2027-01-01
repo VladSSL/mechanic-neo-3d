@@ -20,7 +20,7 @@ const pause=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 const scene=new T.Scene, root=new T.Group, camera=new T.PerspectiveCamera(21,1,.32,1800)
 root.rotation.x=-Math.PI/2;scene.add(root)
 const layers={},surfaces={}
-let beforeTarget,onlySplit=false,samples=[],maxSide,lowMemory
+let beforeTarget,compositeOnly=false,samples=[],maxSide,lowMemory
 let gl,quad,controls,renderTarget,sun,hemi,shadowFloor,contact,sky,options,ui
 let loadingMaps=true,moving=false,lastInput=0,frames,playing=false,needsPaint=true,tw=null,ready=false,shadowDirty=true,prevFrame=0,W,H,dpr,sw,sh,cx,cy,viewW,viewH,full=false
 const proj=new T.OrthographicCamera(-1,1,1,-1,0,1)
@@ -109,6 +109,7 @@ function fbo(){
  fragmentShader:compositeGLSL})
  quad=new T.Mesh(new T.PlaneGeometry(2,2),shader);post.add(quad)
 }
+let shadowKey=''
 const tintRef=[.407,.285,.083,.449,.222,.26,.42,.61]
 function assign(p,level){
  const selective=level===-1, colored=selective?p.colorOn:level>=3, textures=selective?p.texturesOn:level>=4
@@ -162,7 +163,17 @@ function assign(p,level){
  sun.shadow.intensity=sunshade?1:0
  shadowFloor.position.y=full?0:-2.318
  gl.shadowMap.autoUpdate=false
- gl.shadowMap.needsUpdate=sunshade&&(shadowDirty||!sun.shadow.map)
+ // Only the sun direction, visible casters and plant meshes affect depth.
+ // A camera orbit reuses the map. On the next explicit invalidation,
+ // compare the casters before redrawing it.
+ gl.shadowMap.needsUpdate=false
+ if(sunshade&&(shadowDirty||!sun.shadow.map)){
+   let mask=0
+   for(const id in layers)if(layers[id].visible)mask|=1<<id
+   const key=[a,e,mask,garden.visible?garden.userData.shadowVersion:0].join('/')
+   gl.shadowMap.needsUpdate=!sun.shadow.map||shadowKey!==key
+   shadowKey=key
+ }
  updateRanges(camera,root,gl.shadowMap.needsUpdate)
 }
 
@@ -170,7 +181,7 @@ function paint(){
  const isSteps=ui.mode==='steps',split=ui.split
  const r=renderTarget,stage=isSteps?ui.step+1:-1
  const u=quad.material.uniforms
- if(!onlySplit){
+ if(!compositeOnly){
    // Reuse the same buffers while orbiting. Restore supersampling on
    // release, even if the pointer stops without any further events.
    const interacting=loadingMaps||moving||tw||playing
@@ -201,7 +212,7 @@ function paint(){
    gl.render(scene,camera)
    shadowDirty=false
  }
- onlySplit=false
+ compositeOnly=false
  u.first.value=split&&beforeTarget?beforeTarget.texture:renderTarget.texture
  u.hasBefore.value=split?1:0
  gl.setRenderTarget(null);gl.setViewport(0,0,sw,sh)
@@ -213,8 +224,15 @@ function paint(){
  compass.style.transform='rotate('+(-controls.getAzimuthalAngle())+'rad)'
 }
 
-export function redrawSplit(){if(!needsPaint&&beforeTarget&&ui.split)onlySplit=true;needsPaint=true}
-export function dirty(shadows=false){onlySplit=false;needsPaint=true;if(shadows)shadowDirty=true}
+// Exposure, bloom and split position only change the final composite.
+// Never replace an outstanding scene redraw with a composite-only pass.
+export function redrawFilm(){
+ if(!ready)return
+ if(!needsPaint&&(!ui.split||beforeTarget))compositeOnly=true
+ needsPaint=true
+}
+export function redrawSplit(){if(ready&&ui.split)redrawFilm()}
+export function dirty(shadows=false){compositeOnly=false;needsPaint=true;if(shadows)shadowDirty=true}
 function project(){
  camera.aspect=W/H
  camera.setViewOffset(W,H,W/2-cx,H/2-cy-shift*W,W,H);camera.updateProjectionMatrix()
@@ -363,7 +381,7 @@ function tick(now){
    moving=false;dirty()
  }
  if(needsPaint){
-   const motion=!onlySplit&&(playing||tw||(moving&&(changed||controls.rotated)))
+   const motion=!compositeOnly&&(playing||tw||(moving&&(changed||controls.rotated)))
    const tag=motion?fps.begin(now):0
    needsPaint=false
    paint()

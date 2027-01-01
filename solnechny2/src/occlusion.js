@@ -74,15 +74,41 @@ export function selectCores(sphere){
  return candidates.length>0
 }
 
-export function hidden(box){
+export function hidden(box,oriented){
  const lo=box.min,hi=box.max
  outer:for(let i=0;i<candidates.length;i++){
    const {n,planes}=candidates[i]
    for(let j=0;j<n;j++){
      const p=planes[j],a=p.normal
-     if(a.x*(a.x<0?hi.x:lo.x)+a.y*(a.y<0?hi.y:lo.y)+a.z*(a.z<0?hi.z:lo.z)+p.constant<=.0001)continue outer
+     const z=a.z*(a.z<0?hi.z:lo.z)+p.constant
+     if(a.x*(a.x<0?hi.x:lo.x)+a.y*(a.y<0?hi.y:lo.y)+z>.0001)continue
+     if(!oriented)continue outer
+     const {dx,dy,u,v,U,V}=oriented
+     const x=a.x*dx+a.y*dy,y=a.y*dx-a.x*dy
+     if(x*(x<0?U:u)+y*(y<0?V:v)+z<=.0001)continue outer
    }
    return true
  }
  return false
+}
+
+// Long, diagonal facade strips can span both sides of a wall in a world-
+// aligned box. Also bound each strip along its longest horizontal edge.
+export function facadeBounds(p,t,start,end){
+ let dx=0,dy=0,longest=0
+ for(let i=start;i<end;i++){
+   const a=3*t[i],b=3*t[(i-start)%3===2?i-2:i+1]
+   const x=p[b]-p[a],y=p[b+1]-p[a+1],d=x*x+y*y
+   if(d>longest){longest=d;dx=x;dy=y}
+ }
+ if(longest<.01)return null
+ const length=Math.sqrt(longest)
+ dx/=length;dy/=length
+ let u=Infinity,v=Infinity,U=-Infinity,V=-Infinity
+ for(let i=start;i<end;i++){
+   const j=3*t[i],x=p[j],y=p[j+1],a=x*dx+y*dy,b=y*dx-x*dy
+   u=Math.min(u,a);U=Math.max(U,a)
+   v=Math.min(v,b);V=Math.max(V,b)
+ }
+ return {dx,dy,u:u-.003,v:v-.003,U:U+.003,V:V+.003}
 }

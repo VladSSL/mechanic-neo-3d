@@ -88,11 +88,13 @@ export async function loadCourtyard(){
      const mesh=new T.Mesh(geo,mats)
      mesh.castShadow=mesh.receiveShadow=true
      group(id).add(mesh)
-     indexRanges(mesh,id)
    }
-   for(const id of [1,2,12]){
-     const combined=batchLayer(layers[id])
-     if(combined)indexRanges(combined,id)
+   for(const [key,layer] of Object.entries(layers)){
+     const id=Number(key)
+     batchLayer(layer,[3,4,6].includes(id)?Infinity:9000)
+     for(const mesh of layer.children){
+       if(Array.isArray(mesh.material))indexRanges(mesh,id)
+     }
    }
    finishSurfaces()
    // The full buildings extend past the 100 m garden plot. Keep their bases
@@ -274,10 +276,23 @@ export function makeSurface(i,imgs,means,indirect){
    `)
    // Compensate for the depth covered by one shadow texel when the
    // sunlight grazes a wall. A single large bias would detach ground shadows.
+   // Opaque standard materials have no transmission. Both direct terms
+   // vanish for dotNL <= 0, so skip the filtered sun lookup in that case.
    .replace('#include <lights_fragment_begin>',T.ShaderChunk.lights_fragment_begin.replace(
+     'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+     'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap'
+   ).replace(
      'directionalLightShadow.shadowBias,',
      'directionalLightShadow.shadowBias - clamp(1. / max(.12, abs(dot(nonPerturbedNormal, directLight.direction))) - 1.4, 0., 6.) * .000132,'
    ))
+   // Do not sample the prefiltered environment when reflections are off.
+   .replace('#include <lights_fragment_maps>',`
+     #ifdef USE_ENVMAP
+     if(envMapIntensity>0.){
+       #include <lights_fragment_maps>
+     }
+     #endif
+   `)
    .replace('#include <roughnessmap_fragment>',`
      float roughnessFactor=vFinish.r;
      #ifdef USE_ROUGHNESSMAP

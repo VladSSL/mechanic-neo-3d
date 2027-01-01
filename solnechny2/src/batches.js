@@ -3,8 +3,8 @@ import * as T from 'three'
 // Small sections of the same layer share transforms, shadow flags and
 // materials. Keep the original vertex attributes, index only opaque faces.
 // One material draw now covers a whole layer of disconnected small parts.
-export function batchLayer(group){
- const parts=group.children.filter(m=>Array.isArray(m.material)&&m.geometry.index.count<9000)
+export function batchLayer(group,limit=9000){
+ const parts=group.children.filter(m=>Array.isArray(m.material)&&m.geometry.index.count<limit)
  if(parts.length<2)return
  const vertices=parts.reduce((n,m)=>n+m.geometry.attributes.position.count,0)
  const geo=new T.BufferGeometry(),byMaterial=new Map()

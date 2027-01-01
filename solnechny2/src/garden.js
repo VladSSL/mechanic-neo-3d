@@ -86,6 +86,7 @@ export async function loadGarden() {
   const [models, materials] = await Promise.all([geometryData(), gardenMaterials(paint)])
   const group = new T.Group()
   group.name = 'Сад'
+  group.userData.shadowVersion = 0
   for (const model of models) {
     const count = model.matrices.length / 16
     // Bounding radius for the complete plant, including its transformed crown.
@@ -122,8 +123,14 @@ export async function loadGarden() {
     const toWorld = new T.Matrix4().makeRotationX(-Math.PI / 2)
     const matrix = new T.Matrix4()
     for (const level of model.levels) {
+      // Parts of a plant share one transform and tint at each LOD.
+      level.ids = new Int32Array(count).fill(-1)
+      level.transform = level.meshes[0].instanceMatrix
+      level.tint = new T.InstancedBufferAttribute(new Float32Array(3*count), 3).setUsage(T.DynamicDrawUsage)
       const local = new T.Box3()
       for (const mesh of level.meshes) {
+        mesh.instanceMatrix = level.transform
+        mesh.instanceColor = level.tint
         mesh.geometry.computeBoundingBox()
         local.union(mesh.geometry.boundingBox)
       }
@@ -148,7 +155,7 @@ function restoreView() { this.count = this.userData.viewCount }
 // The original object-to-world transforms are stored once in Blender Z-up
 // coordinates. Only the membership of each instance buffer varies with range.
 const eye = new T.Vector3(), view = new T.Matrix4(), bounds = new T.Sphere()
-const frustum = new T.Frustum(), color = new T.Color()
+const frustum = new T.Frustum()
 export function setGarden(group, {colored, camera}) {
   const state = gardenState.get(group)
   if (!state) return
@@ -180,33 +187,48 @@ export function setGarden(group, {colored, camera}) {
           j = caster ? ~j : levels.length
         }
       }
-      if (lod[i] !== j) { lod[i] = j; changed = true }
+      if (lod[i] !== j) {
+        // Moving an existing caster to the shadow-only suffix keeps its depth.
+        if (levels[0].meshes[0].castShadow && lod[i] !== ~j) group.userData.shadowVersion++
+        lod[i] = j
+        changed = true
+      }
     }
     if (!changed) continue
-    for (const level of levels) level.count = 0
+    for (const level of levels) {
+      level.count = level.end = 0
+      level.start = Infinity
+    }
     // Pack only when membership changes. Reuse the matrix and color storage.
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < lod.length; i++) {
         const index = pass === 0 ? lod[i] : ~lod[i]
         if (index < 0 || index >= levels.length) continue
         const level = levels[index], slot = level.count++
-        const value = brightness[i]
-        color.setRGB(value, value, value)
-        for (const mesh of level.meshes) {
-          const dst = mesh.instanceMatrix.array
-          for (let j = 0; j < 16; j++) dst[16*slot + j] = matrices[16*i + j]
-          mesh.setColorAt(slot, color)
-        }
+        if (level.ids[slot] === i) continue
+        level.ids[slot] = i
+        level.start = Math.min(level.start,slot)
+        level.end = slot + 1
+        const dst = level.transform.array
+        for (let j = 0; j < 16; j++) dst[16*slot + j] = matrices[16*i + j]
+        level.tint.array.fill(brightness[i], 3*slot, 3*slot+3)
       }
       if (pass === 0) for (const level of levels) level.viewCount = level.count
     }
-    for (const level of levels) for (const mesh of level.meshes) {
-      mesh.visible = level.count > 0
-      mesh.count = mesh.userData.viewCount = level.viewCount
-      mesh.userData.shadowCount = level.count
-      if (!mesh.visible) continue
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true
-      mesh.computeBoundingSphere()
+    for (const level of levels) {
+      const {start,end,transform,tint} = level
+      if (end > start) {
+        transform.addUpdateRange(start*16,(end-start)*16)
+        tint.addUpdateRange(start*3,(end-start)*3)
+        transform.needsUpdate = tint.needsUpdate = true
+      }
+      for (const mesh of level.meshes) {
+        mesh.visible = level.count > 0
+        const changed = mesh.count !== level.viewCount || start < level.viewCount
+        mesh.count = mesh.userData.viewCount = level.viewCount
+        mesh.userData.shadowCount = level.count
+        if (changed && mesh.visible) mesh.computeBoundingSphere()
+      }
     }
   }
 }

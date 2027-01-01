@@ -91,16 +91,26 @@ void main(){
  sampleColor=left?finitePixel(first,v,sampleColor):finitePixel(t,v,sampleColor);
  vec3 c=sampleColor.rgb;
  vec2 q=v*2.-1.;
+ vec3 bg=mix(vec3(.976,.974,.956),vec3(.89,.902,.895),min(1.,dot(q,q)*.41));
+ if(sampleColor.a==0.){
+   gl_FragColor=vec4(bg,1.);
+   return;
+ }
  float x=q.x*q.x, y=q.y*q.y;
  if(!left && grade>.5){
    vec3 halo=vec3(0.);
    vec2 margin=.5/vec2(textureSize(t,0));
    if(glow>0.){
-     for(int i=0;i<12;i++){
-       float f=float(i)+.5;
-       vec2 off=vec2(cos(f*2.4),sin(f*2.4))*(1.+f*f*.16)/sz;
-       halo+=highlights(texture2D(t,clamp((v+off)*region,margin,region-margin)).rgb);
+     // Three expands all twelve taps so the driver can fold sin and cos.
+     #pragma unroll_loop_start
+     for ( int i = 0; i < 12; i ++ ) {
+       {
+         float f=float(UNROLLED_LOOP_INDEX)+.5;
+         vec2 off=vec2(cos(f*2.4),sin(f*2.4))*(1.+f*f*.16)/sz;
+         halo+=highlights(texture2D(t,clamp((v+off)*region,margin,region-margin)).rgb);
+       }
      }
+     #pragma unroll_loop_end
    }
    c+=glow*(.774*highlights(c)+(.226/12.)*halo);
    c=max(vec3(0.),mix(vec3(high(c)),c,1.002));
@@ -112,7 +122,6 @@ void main(){
    c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,sat);
    c=(c*exposure-.18)*contrast+.18;
  }
- vec3 bg=mix(vec3(.976,.974,.956),vec3(.89,.902,.895),min(1.,dot(q,q)*.41));
  gl_FragColor=vec4(mix(bg,filmColor(c/max(.001,sampleColor.a)),sampleColor.a),1.);
 }
 `

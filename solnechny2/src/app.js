@@ -1,4 +1,4 @@
-import {redrawSplit,boot,load4K,layout,names,setView,dirty,small,spin,stop,zoom} from './engine.js'
+import {redrawFilm,redrawSplit,boot,load4K,layout,names,setView,dirty,small,spin,stop,zoom} from './engine.js'
 const $=s=>document.querySelector(s)
 const $$=s=>[...document.querySelectorAll(s)]
 const id=s=>document.getElementById(s)
@@ -155,7 +155,7 @@ id('options').addEventListener('click',e=>{
    else opt[k]=!opt[k]
    if(k==='shadows'&&!opt.lighting){opt.lighting=true;opt.shadows=true}
  }
- list();dirty(true)
+ list();if(ui.tab==='post')redrawFilm();else dirty(true)
  if(k)id('options').querySelector('[data-switch="'+k+'"]')?.focus({preventScroll:true})
 })
 function outFx(){$$('.tiny').forEach(b=>b.setAttribute('aria-checked',opt[b.dataset.switch]))}
@@ -168,7 +168,7 @@ id('options').addEventListener('input',e=>{
    else{opt.fx=true;opt[k+'On']=true;outFx()}
  }
  id('options').querySelector('.toggle')?.setAttribute('aria-checked','true');if(ui.tab==='light')id('options').querySelector('[data-switch=shadows]')?.setAttribute('aria-checked',opt.shadows)
- dirty(ui.tab==='light')
+ if(ui.tab==='post')redrawFilm();else dirty(ui.tab==='light')
 })
 id('defaults').onclick=()=>{Object.assign(opt,original());mapMode=false;ui.split=ui.mode==='steps';ui.step=7;shell();dirty(true);notify('Исходный вид восстановлен',1400)}
 id('compare').onclick=()=>{ui.split=!ui.split;ui.pos=.5;if(small()&&ui.split)ui.panel=false;shell();dirty(true)}
