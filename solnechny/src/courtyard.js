@@ -5,7 +5,7 @@ import {mirrorGLSL} from './mirrors.js'
 // the diffuse irradiance calculated on the static surfaces of the courtyard.
 export async function loadCourtyard(){
  const chunks=await Promise.all([0,1,2].map(async n=>{
-   const res=await fetch('./assets/courtyard-'+n+'.bin')
+   const res=await fetch('./assets/courtyard-'+n+'.bin?v=joint2')
    if(!res.ok)throw Error('Courtyard: HTTP '+res.status)
    return res.arrayBuffer()
  }))
@@ -198,6 +198,7 @@ export function makeSurface(i,imgs,means,indirect){
       vec2 cell=m/size;
       vec2 edge=(.5-abs(fract(cell)-.5))*size;
       vec2 px=max(fwidth(m),vec2(.0001));
+      // Solid end bays have UVs aligned to the 6 x 5 physical joint grid.
       // Preserve visible joint coverage as a tile shrinks below ten pixels.
       vec2 halfJoint=.004+min(vec2(.013),px*.19);
       vec2 line=clamp((px*.5+halfJoint-edge)/px,vec2(0.),min(vec2(1.),2.*halfJoint/px));
