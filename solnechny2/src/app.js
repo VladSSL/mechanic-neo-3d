@@ -85,7 +85,7 @@ function shell(fit=false){
  id('nextstep').onclick=e=>setStep((ui.step+(e.clientX<id('feature').getBoundingClientRect().left+64?7:1))%8)
  ar(id('compare'),ui.split)
  id('splitArea').hidden=gal||!ui.split||!loaded
- id('north').hidden=gal;id('spin').hidden=gal
+ id('north').hidden=gal;id('spin').hidden=gal;id('fps').hidden=gal
  $$('[data-mode]').forEach(e=>ar(e,e.dataset.mode===ui.mode))
  $$('[data-cam]').forEach(e=>{ar(e,Number(e.dataset.cam)===ui.cam);e.hidden=st&&e.dataset.cam==='4'})
  document.body.classList.toggle('closeview',!gal&&(ui.cam===1||ui.cam===2))

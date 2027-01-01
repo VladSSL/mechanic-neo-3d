@@ -54,20 +54,26 @@ export class FrameControls extends OrbitControls {
 
 // Limit queued work to two frames. Poll with a zero timeout, never block
 // the main thread on a GPU readback or discard unconsumed input events.
-export function frameQueue(ctx) {
+export function frameQueue(ctx,meter) {
   const queue=[]
   return {
-    available(){
+    available(now){
       while(queue.length) {
-        const status=ctx.clientWaitSync(queue[0],0,0)
+        const {fence,tag}=queue[0]
+        const status=ctx.clientWaitSync(fence,0,0)
         if(status===ctx.TIMEOUT_EXPIRED)break
-        ctx.deleteSync(queue.shift())
+        queue.shift()
+        ctx.deleteSync(fence)
+        if(tag&&status!==ctx.WAIT_FAILED)meter.complete(tag,now)
+        if(status===ctx.WAIT_FAILED)meter.reset()
       }
+      meter.tick(now)
       return queue.length<2
     },
-    submitted(){
+    submitted(tag=0){
       const fence=ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE,0)
-      if(fence)queue.push(fence)
+      if(fence)queue.push({fence,tag})
+      else if(tag)meter.reset()
     }
   }
 }

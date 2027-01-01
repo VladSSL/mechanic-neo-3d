@@ -1,3 +1,4 @@
+import {createMeter} from './fps.js'
 import {prepareShadows} from './shadows.js'
 import {updateRanges} from './visibility.js'
 import {loadGarden,setGarden} from './garden.js'
@@ -11,6 +12,8 @@ const V=T.Vector3, min=Math.min, max=Math.max, clamp=T.MathUtils.clamp, deg=Math
 export const names=['Фасадная плитка','Бетон','Асфальт','Мощение','Газон','Дерево','Резиновая крошка','Песок']
 const means=[[0.0375677,0.0397803,0.0454108],[0.146441,0.126467,0.0988022],[0.0579385,0.0625162,0.0610056],[0.21384,0.151507,0.0931411],[0.156603,0.119234,0.0487678],[0.0549935,0.0303197,0.0151675],[0.174197,0.0469673,0.0355383],[0.26511,0.151217,0.0882734 ],]
 let garden,dome,filmLut,shift=0
+const fps=createMeter(document.getElementById('fps'))
+document.addEventListener('visibilitychange',fps.reset)
 const frame=document.getElementById('stage'), compass=document.querySelector('#north svg')
 export const small=()=>matchMedia('(max-width:950px),(max-height:640px)').matches
 const pause=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -330,8 +333,9 @@ function point(clientX,clientY){
 }
 function tick(now){
  requestAnimationFrame(tick)
- if(!ready||ui.mode==='gallery'||document.hidden)return
- if(!frames.available())return
+ if(!ready||document.hidden)return
+ if(ui.mode==='gallery')return
+ if(!frames.available(now))return
  const elapsed=max(0,(now-prevFrame)/1000),dt=min(.04,elapsed)
  prevFrame=now
  if(!moving&&!tw&&!playing&&!needsPaint&&!controls.pending)return
@@ -358,14 +362,21 @@ function tick(now){
  if(moving&&!controls.collecting&&!changed&&now-lastInput>140){
    moving=false;dirty()
  }
- if(needsPaint){needsPaint=false;paint();frames.submitted()}
+ if(needsPaint){
+   const motion=!onlySplit&&(playing||tw||(moving&&(changed||controls.rotated)))
+   const tag=motion?fps.begin(now):0
+   needsPaint=false
+   paint()
+   frames.submitted(tag)
+ }
 }
 export async function boot(config,view){
  options=config;ui=view
  gl=new T.WebGLRenderer({antialias:false,alpha:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
  gl.setPixelRatio(1);gl.autoClear=false;gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap
  frame.appendChild(gl.domElement)
- frames=frameQueue(gl.getContext())
+ frames=frameQueue(gl.getContext(),fps)
+ document.querySelector('[data-mode="gallery"]').addEventListener('click',fps.reset)
  controls=new FrameControls(camera,gl.domElement);controls.enableDamping=true;controls.rotateSpeed=.64;controls.zoomSpeed=.94;controls.panSpeed=.9
  controls.minPolarAngle=.0001
  controls.addEventListener('start',()=>{

@@ -7,7 +7,7 @@
 <meta name="description" content="Двор в Солнечном, Екатеринбург. Интерактивный макет 100 × 100 м из Blender. Дневной и вечерний свет, материалы и восемь этапов визуализации.">
 <meta name="theme-color" content="#f3f2ed">
 <link rel="icon" href="./assets/sun.svg"><link rel="preload" href="./assets/manrope-cyr.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./viewer.css?v=court">
+<link rel="stylesheet" href="./viewer.css?v=fps-1">
 </head>
 <body>
 <div id="app">
@@ -23,7 +23,9 @@
    <button data-mode="steps"><i data-icon="stack"></i>8 этапов</button>
    <button data-mode="gallery"><i data-icon="picture"></i>Рендеры</button>
   </nav>
-  <div class="topRight"><button class="round pill" id="info" aria-label="О модели и управлении" title="О модели и управлении"><i data-icon="info"></i></button><button class="round pill" id="full" aria-label="На весь экран" title="На весь экран"><i data-icon="max"></i></button></div>
+  <div class="topRight">
+   <span class="pill" id="fps" title="Кадров в секунду при движении камеры"><b>—</b> FPS</span>
+   <button class="round pill" id="info" aria-label="О модели и управлении" title="О модели и управлении"><i data-icon="info"></i></button><button class="round pill" id="full" aria-label="На весь экран" title="На весь экран"><i data-icon="max"></i></button></div>
  </header>
  <button class="pill open" id="open" hidden><i data-icon="tune"></i><span>Настройки</span></button>
  <aside id="panel" class="pill panel" aria-label="Настройки визуализации" hidden>
@@ -48,10 +50,11 @@
  <dialog id="about" class="pill"><div class="phead"><strong>О проекте</strong><button id="closeInfo" aria-label="Закрыть"><i data-icon="close"></i></button></div>
   <p>Екатеринбург, Солнечный, бульвар Вдохновения, 4. Модель включает двор 100 × 100 м и оба корпуса целиком. Ракурс «Корпуса» показывает здания без двора.</p>
   <h2>Управление</h2><p>Поверните модель пальцем или левой кнопкой мыши. Сведите два пальца или прокрутите колесо, чтобы изменить масштаб. Двигайте двумя пальцами или правой кнопкой, чтобы сместить вид. Двойное нажатие приближает выбранное место.</p>
+  <p>Счётчик FPS показывает, сколько кадров в секунду отрисовывает 3D-модель при движении камеры. После остановки последнее значение остаётся на три секунды.</p>
   <p>В «8 этапах» линия разделяет предыдущий и текущий этап. В «3D-модели» сравнение показывает исходный макет слева и ваши настройки справа. В разделе «Рендеры» собраны пять готовых кадров из Blender.</p>
   <h2>Данные и материалы</h2><p>Контуры зданий и линии улиц взяты из <a href="https://www.openstreetmap.org/relation/20015735" target="_blank" rel="noopener">OpenStreetMap</a>. Высоты секций, окна, растения и расположение объектов двора воссозданы приблизительно. В основе модели лежит та же сцена Blender, что и в ролике. Браузер рассчитывает прямой свет и тени в реальном времени. Для рассеянного света и отражений используются заранее рассчитанные карты. Детализация листвы зависит от расстояния до камеры.</p>
   <p><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL</a><br>Blender 4.3 · Three.js · <a href="./assets/licenses.txt" target="_blank">Лицензии</a></p><p id="phlist"></p>
  </dialog>
 </div>
-<script defer src="./app.js?v=orbit-2"></script>
+<script defer src="./app.js?v=fps-1"></script>
 </body></html>
