@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
+import {KTX2Loader} from 'three/examples/jsm/loaders/KTX2Loader.js'
 const V=T.Vector3, min=Math.min, max=Math.max, clamp=T.MathUtils.clamp, deg=Math.PI/180, one=new T.Color(1,1,1)
 export const names=['Фасадная плитка','Бетон','Асфальт','Мощение','Газон','Дерево','Резиновая крошка','Песок']
 const means=[[0.0375677,0.0397803,0.0454108],[0.146441,0.126467,0.0988022],[0.0579385,0.0625162,0.0610056],[0.21384,0.151507,0.0931411],[0.156603,0.119234,0.0487678],[0.0549935,0.0303197,0.0151675],[0.174197,0.0469673,0.0355383],[0.26511,0.151217,0.0882734],], periods=[2.9,2.4,3.1,3.12,2.65,1.55,1.7,1.88]
@@ -18,6 +19,44 @@ const post=new T.Scene
 const texL=new T.TextureLoader()
 function loadTex(url,srgb=false){
  return texL.loadAsync(url).then(t=>{t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=min(4,gl.capabilities.getMaxAnisotropy());if(srgb)t.colorSpace=T.SRGBColorSpace;return t})
+}
+// The shader divides by the linear RGB mean to preserve the model's original tint.
+const means4K=[
+ [.0392622,.0396074,.0484211],[.1495219,.1276908,.1001254],
+ [.0622168,.0623028,.0633705],[.2152883,.1518678,.0906875],
+ [.1603671,.1204754,.0507863],[.05491,.0310071,.0133538],
+ [.1770185,.048238,.0371021],[.2658707,.1526599,.08261]
+]
+export async function load4K(){
+ // Keep the preview maps on devices that would have to expand all 8 maps to RGBA.
+ const supports=name=>gl.extensions.has(name)
+ const compressed=supports('EXT_texture_compression_bptc')||supports('WEBGL_compressed_texture_etc')||
+   (supports('WEBGL_compressed_texture_s3tc')&&supports('WEBGL_compressed_texture_s3tc_srgb'))
+ if(!compressed||gl.capabilities.maxTextureSize<4096||typeof WebAssembly==='undefined')return false
+ const loader=new KTX2Loader().setTranscoderPath('./assets/basis/').setWorkerLimit(1).detectSupport(gl)
+ try{
+   await loader.init()
+   const results=await Promise.allSettled(names.map(async (_,i)=>{
+     const map=await loader.loadAsync('./assets/c'+i+'-4k.ktx2')
+     if(map.image.width!==4096||map.image.height!==4096||gl.getContext().isContextLost()){
+       map.dispose()
+       throw Error('Invalid 4K texture or lost WebGL context')
+     }
+     const surface=surfaces[i],preview=surface.map
+     map.wrapS=map.wrapT=T.RepeatWrapping
+     map.anisotropy=preview.anisotropy
+     gl.initTexture(map)
+     surface.map=map
+     surface.userData.u.origin.value.set(...means4K[i])
+     preview.dispose()
+   }))
+   // Interaction already draws the new maps. Refresh an idle view just once.
+   dirty()
+   results.forEach((r,i)=>{if(r.status==='rejected')console.warn('4K:',names[i],r.reason)})
+   return results.every(r=>r.status==='fulfilled')
+ }finally{
+   loader.dispose()
+ }
 }
 async function getMesh(){
  const a=await Promise.all(['a','b'].map(async c=>{const r=await fetch('./assets/district-'+c+'.bin');if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()}))

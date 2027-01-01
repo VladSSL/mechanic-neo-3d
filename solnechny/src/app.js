@@ -1,4 +1,4 @@
-import {redrawSplit,boot,layout,names,setView,dirty,small,spin,stop,zoom} from './engine.js'
+import {redrawSplit,boot,load4K,layout,names,setView,dirty,small,spin,stop,zoom} from './engine.js'
 const $=s=>document.querySelector(s)
 const $$=s=>[...document.querySelectorAll(s)]
 const id=s=>document.getElementById(s)
@@ -35,7 +35,7 @@ id('phlist').innerHTML='Материалы и небо — Poly Haven, CC0.<br>'
 const palette=['#d29c79','#989798','#52555a','#b9b4aa','#72934b','#c48c52','#db935e','#ddc5a0']
 function original(){return {texturesOn:true,colorOn:true,lighting:true,shadows:true,reflections:true,fx:true,tex:Array(8).fill(true),custom:Array(8).fill(null),az:11,elev:55,warm:29,intensity:102,ev:2,contrast:4,sat:4,bloom:10,vignette:13,mapBase:true,mapNormal:true,mapRough:true,mapAO:true,evOn:true,contrastOn:true,satOn:true,bloomOn:true,vignetteOn:true}}
 const opt=original(),ui={mode:'view',cam:0,step:7,tab:'textures',split:false,pos:.5,panel:!small()}
-let mapMode=false,available=true,loaded=false,toastT,wasSmall=small(),gscale=1,gx=0,gy=0
+let mapMode=false,available=true,loaded=false,fullResolution=false,toastT,wasSmall=small(),gscale=1,gx=0,gy=0
 const ar=(el,active)=>el.setAttribute('aria-pressed',String(active))
 function notify(s,ms=2900){clearTimeout(toastT);id('status').hidden=false;id('status').textContent=s;toastT=setTimeout(()=>id('status').hidden=true,ms)}
 function toggle(key,label,value=opt[key],front='',cl=''){return `<button role="switch" data-switch="${key}" class="toggle ${cl}" aria-checked="${value}">${front}${label}</button>`}
@@ -58,7 +58,7 @@ function list(){
        h+=toggle(k,label,opt[k]&&opt.texturesOn)+'<p class="small">'+desc+'</p>'
      }
    }else{
-   h=toggle('texturesOn',`Все текстуры <span class="count">${opt.texturesOn?n:0} / 8</span>`,opt.texturesOn&&n===8,'','all')
+   h=toggle('texturesOn',`Все текстуры <span class="count">${opt.texturesOn?n:0} / 8<span id="texQuality" title="Цветовые карты 4096 × 4096"${fullResolution?'':' hidden'}> · 4K</span></span>`,opt.texturesOn&&n===8,'','all')
    h+=names.map((n,i)=>toggle('m'+i,n,opt.texturesOn&&opt.tex[i],`<img src="./img/m${i}.webp" alt="">`)).join('')
    h+='<button class="mapButton" id="mapToggle">Карты поверхности '+icon('right')+'</button>'
    }
@@ -224,5 +224,10 @@ function fallback(e){
 document.addEventListener('gpuLost',fallback)
 boot(opt,ui).then(()=>{
  loaded=true;shell(false);id('pre').style.opacity=0;setTimeout(()=>id('pre').hidden=true,350)
+ load4K().then(ok=>{
+   fullResolution=ok
+   const label=id('texQuality')
+   if(label)label.hidden=!ok
+ }).catch(e=>console.warn('4K:',e))
 }).catch(fallback)
 
